@@ -3,7 +3,7 @@
   * @file    main.c 
   * @author  Leander Kieweg
   * @version V1.0
-  * @date    15-Nov-2026
+  * @date    22-Nov-2026
   * @brief   Main program
   ******************************************************************************
   */
@@ -17,7 +17,9 @@
 
 /* Private typedef -----------------------------------------------------------*/
 /* Private define ------------------------------------------------------------*/
-#define TIM3_TICK_HZ 24000U   // Counter frequency of TIM3
+#define TIM3_TICK_HZ   24000U   // Counter frequency of TIM3 (24 kHz)
+#define BLINK_FREQ_HZ  5U       // Desired blink frequency (5 Hz)
+
 /* Private macro -------------------------------------------------------------*/
 /* Private variables ---------------------------------------------------------*/
 /* Private function prototypes -----------------------------------------------*/
@@ -34,111 +36,119 @@ void SysTick_Init(void)
     SysTick_Config(SystemCoreClock / 1000);
 }
 
-void EXTI0_1_IRQHandler(void)
-{
-  if(EXTI->PR & GPIO_Pin_0)
-  {
-    //we got an interrupt from USER0 pin (PD0)
-    // clear the pending flag by writing 0x001 to the rgister
-    EXTI->PR = GPIO_Pin_0; // use = to clear the pending bit, not |=
-
-    //TODO: toggle LED
-  }
-  else if(EXTI->PR & GPIO_Pin_1)
-  {
-    //we got an interrupt from USER1 pin (PD1)
-    // clear the pending flag by writing 0x002 to the rgister
-    EXTI->PR = GPIO_Pin_1;
-
-    //TODO: toggle LED
-  }
-}
-
-void EXTI_Initialize(void) 
-{
-  //activate clock for syscfg register to configure external interrupts
-  RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
-
-  //configure EXTI register in SYSCFG to enable PD0 and PD1 as sorce for interrupt
-  SYSCFG->EXTICR[0] &= ~(SYSCFG_EXTICR1_EXTI0 | SYSCFG_EXTICR1_EXTI1);
-  SYSCFG->EXTICR[0] |= (SYSCFG_EXTICR1_EXTI0_PD | SYSCFG_EXTICR1_EXTI1_PD);
-  
-  //configure mask bit to enable IRQ from line 0 and 1
-  EXTI->IMR |= GPIO_Pin_0 | GPIO_Pin_1;
-
-  // configure trigger (rising edge)
-  EXTI->RTSR |= GPIO_Pin_0 | GPIO_Pin_1;
-
-  //TODO: clear pending register
-
-  // configure NVIC to enable EXTI0_1_IRQn interrupt
-  NVIC_EnableIRQ(EXTI0_1_IRQn);
-} 
-
 /**
   * @brief  SysTick interrupt handler.
   * @param  None
   * @retval None
   */
-void SysTick_Handler()
+void SysTick_Handler(void)
 {
     SysDelay_IncTicks();
 }
 
-void TIM3_InitForCompareOutput(void)
+/**
+  * @brief  EXTI0_1 interrupt handler for USER0 (PD0) and USER1 (PD1).
+  * @param  None
+  * @retval None
+  */
+void EXTI0_1_IRQHandler(void)
 {
-  //configure PC8 as AF mode
-  GPIO_InitTypeDef initStruct;
+    if (EXTI->PR & GPIO_Pin_0)
+    {
+        // Clear pending flag for line 0
+        EXTI->PR = GPIO_Pin_0;
 
-  // enable clock for PC8
-  RCC->AHBENR |= RCC_AHBENR_GPIOCEN;
+        // Toggle LED4 (above USER0)
+        LED_Toggle(LED4);
 
-  //configure PC8 as AF
-  GPIO_StructInit(&initStruct);
-  initStruct.GPIO_Pin = GPIO_Pin_8;
-  initStruct.GPIO_Mode = GPIO_Mode_AF;
-  GPIO_Init(GPIOC, &initStruct);
-  GPIO_PinAFConfig(GPIOC, GPIO_PinSource8, GPIO_AF_0);
+        // Start blinking on LED3
+        TIM3->CNT = 0;
+        TIM3->CR1 |= TIM_CR1_CEN;
+    }
 
-  //setup timer 3 channel 3 as PWM on PC8
-  RCC->APB1ENR |= RCC_APB1ENR_TIM3EN; //activate clock
+    if (EXTI->PR & GPIO_Pin_1)
+    {
+        // Clear pending flag for line 1
+        EXTI->PR = GPIO_Pin_1;
 
-  //configure output
-  TIM3->CCMR2 |= (6 << 4);        // PWM mode 1
-  TIM3->CCMR2 |= TIM_CCMR2_OC3PE; // preload for CCR3
+        // Toggle LED5 (above USER1)
+        LED_Toggle(LED5);
 
-  //enable output compare channel 3 for pin
-  TIM3->CCER |= TIM_CCER_CC3E;
+        // Stop blinking and turn LED3 off
+        TIM3->CR1 &= ~TIM_CR1_CEN;
+        LED_Off(LED3);
+    }
 }
 
-
-void TIM3_SetBlink(uint32_t freq, uint32_t high, uint32_t low)
+/**
+  * @brief  Initialize EXTI interrupts for USER0 (PD0) and USER1 (PD1).
+  * @param  None
+  * @retval None
+  */
+void EXTI_Initialize(void) 
 {
-  if (freq == 0 || (high + low) == 0)
-  {
-    return;
-  }
+    // Activate clock for SYSCFG to configure external interrupts
+    RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
 
-  // TIM3 clock = 48 MHz, PSC = 48 MHz / 24 kHz - 1 = 1999
-  // Period in ticks = 24000 / freq
+    // Configure EXTI0 and EXTI1 in SYSCFG to use PD0 and PD1
+    SYSCFG->EXTICR[0] &= ~(SYSCFG_EXTICR1_EXTI0 | SYSCFG_EXTICR1_EXTI1);
+    SYSCFG->EXTICR[0] |= (SYSCFG_EXTICR1_EXTI0_PD | SYSCFG_EXTICR1_EXTI1_PD);
+  
+    // Enable interrupt mask for line 0 and line 1
+    EXTI->IMR |= GPIO_Pin_0 | GPIO_Pin_1;
 
-  // USER0, 2 Hz, 1:5:  Period = 12000, CCR3 = 12000 * 1 / 6 = 2000
-  // USER1, 4 Hz, 1:3:  Period = 6000,  CCR3 = 6000 * 1 / 4 = 1500
-  // WAKEUP, 9 Hz, 3:2: Period = 2666,  CCR3 = 2666 * 3 / 5 = 1599
-  // 9 Hz is rounded down, the real frequency is 24000 / 2666 = 9.002 Hz
+    // Configure trigger on rising edge
+    EXTI->RTSR |= GPIO_Pin_0 | GPIO_Pin_1;
 
-  uint32_t period = TIM3_TICK_HZ / freq;
+    // Clear pending flags before enabling NVIC
+    EXTI->PR = GPIO_Pin_0 | GPIO_Pin_1;
 
-  TIM3->CR1 &= ~TIM_CR1_CEN;                  // stop timer
+    // Enable EXTI0_1_IRQn in NVIC
+    NVIC_EnableIRQ(EXTI0_1_IRQn);
+} 
 
-  TIM3->PSC  = (SystemCoreClock / TIM3_TICK_HZ) - 1;
-  TIM3->ARR  = period - 1;
-  TIM3->CCR3 = period * high / (high + low);
+/**
+  * @brief  TIM3 interrupt handler for 5 Hz blinking on LED3.
+  * @param  None
+  * @retval None
+  */
+void TIM3_IRQHandler(void)
+{
+    if (TIM3->SR & TIM_SR_UIF)
+    {
+        // Clear update interrupt flag
+        TIM3->SR &= ~TIM_SR_UIF;
 
-  TIM3->CNT = 0;                              // reset counter
-  TIM3->EGR |= TIM_EGR_UG;                    // update registers
+        // Toggle LED3 (every 100 ms -> 5 Hz blink frequency)
+        LED_Toggle(LED3);
+    }
+}
 
-  TIM3->CR1 |= TIM_CR1_CEN;                   // start timer
+/**
+  * @brief  Initialize TIM3 for update interrupts at 2 * BLINK_FREQ_HZ (10 Hz).
+  * @param  None
+  * @retval None
+  */
+void TIM3_Initialize(void)
+{
+    // Enable TIM3 clock
+    RCC->APB1ENR |= RCC_APB1ENR_TIM3EN;
+
+    // Stop timer during configuration
+    TIM3->CR1 &= ~TIM_CR1_CEN;
+
+    // 48 MHz / 24 kHz - 1 = 1999
+    TIM3->PSC = (SystemCoreClock / TIM3_TICK_HZ) - 1;
+
+    // 5 Hz blink = 10 Hz toggle rate -> 24000 / 10 - 1 = 2399
+    TIM3->ARR = (TIM3_TICK_HZ / (2U * BLINK_FREQ_HZ)) - 1;
+
+    TIM3->CNT = 0;
+    TIM3->EGR |= TIM_EGR_UG;        // Load PSC and ARR immediately
+    TIM3->SR &= ~TIM_SR_UIF;        // Clear update flag caused by UG
+
+    TIM3->DIER |= TIM_DIER_UIE;     // Enable update interrupt
+    NVIC_EnableIRQ(TIM3_IRQn);      // Enable TIM3 interrupt in NVIC
 }
 
 /**
@@ -150,28 +160,12 @@ int main(void)
 {
     SysTick_Init();
     Button_Initialize();
-    TIM3_InitForCompareOutput();
-
-    uint32_t mode = 0;      // 0 = no button pressed yet
+    LED_Initialize();
+    EXTI_Initialize();
+    TIM3_Initialize();
 
     while (1)
     {
-        uint32_t buttonState = Button_GetState();
-
-        if ((buttonState & BUTTON_USER0_MASK) && mode != 1)
-        {
-            mode = 1;
-            TIM3_SetBlink(2, 1, 5);
-        }
-        else if ((buttonState & BUTTON_USER1_MASK) && mode != 2)
-        {
-            mode = 2;
-            TIM3_SetBlink(4, 1, 3);
-        }
-        else if ((buttonState & BUTTON_WAKEUP_MASK) && mode != 3)
-        {
-            mode = 3;
-            TIM3_SetBlink(9, 3, 2);
-        }
+        // Everything is handled by EXTI and TIM3 interrupts
     }
 }
