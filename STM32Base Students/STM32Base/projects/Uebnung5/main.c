@@ -46,11 +46,7 @@ void SysTick_Handler(void)
     SysDelay_IncTicks();
 }
 
-/**
-  * @brief  EXTI0_1 interrupt handler for USER0 (PD0) and USER1 (PD1).
-  * @param  None
-  * @retval None
-  */
+// EXTI0_1 interrupt handler for USER0 (PD0) and USER1 (PD1).
 void EXTI0_1_IRQHandler(void)
 {
     if (EXTI->PR & GPIO_Pin_0)
@@ -58,7 +54,6 @@ void EXTI0_1_IRQHandler(void)
         // Clear pending flag for line 0
         EXTI->PR = GPIO_Pin_0;
 
-        // Toggle LED4 (above USER0)
         LED_Toggle(LED4);
 
         // Start blinking on LED3
@@ -71,7 +66,6 @@ void EXTI0_1_IRQHandler(void)
         // Clear pending flag for line 1
         EXTI->PR = GPIO_Pin_1;
 
-        // Toggle LED5 (above USER1)
         LED_Toggle(LED5);
 
         // Stop blinking and turn LED3 off
@@ -80,11 +74,7 @@ void EXTI0_1_IRQHandler(void)
     }
 }
 
-/**
-  * @brief  Initialize EXTI interrupts for USER0 (PD0) and USER1 (PD1).
-  * @param  None
-  * @retval None
-  */
+// Initialize EXTI interrupts for USER0 (PD0) and USER1 (PD1)
 void EXTI_Initialize(void) 
 {
     // Activate clock for SYSCFG to configure external interrupts
@@ -107,11 +97,7 @@ void EXTI_Initialize(void)
     NVIC_EnableIRQ(EXTI0_1_IRQn);
 } 
 
-/**
-  * @brief  TIM3 interrupt handler for 5 Hz blinking on LED3.
-  * @param  None
-  * @retval None
-  */
+// TIM3 interrupt handler for 5 Hz blinking on LED3
 void TIM3_IRQHandler(void)
 {
     if (TIM3->SR & TIM_SR_UIF)
@@ -124,11 +110,7 @@ void TIM3_IRQHandler(void)
     }
 }
 
-/**
-  * @brief  Initialize TIM3 for update interrupts at 2 * BLINK_FREQ_HZ (10 Hz).
-  * @param  None
-  * @retval None
-  */
+// Initialize TIM3 for update interrupts at 2 * BLINK_FREQ_HZ (10 Hz)
 void TIM3_Initialize(void)
 {
     // Enable TIM3 clock
