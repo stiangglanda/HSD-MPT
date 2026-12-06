@@ -16,12 +16,6 @@
 #include "UART3.h"
 #include <stdbool.h>
 
-/* Private define ------------------------------------------------------------*/
-#define BUTTON_SAMPLE_MS  10U   // Read the buttons every 10 ms (also debounces)
-
-/* Private variables ---------------------------------------------------------*/
-static volatile uint32_t g_msTicks = 0;
-
 /* Private functions ---------------------------------------------------------*/
 
 void SysTick_Init(void)
@@ -33,7 +27,6 @@ void SysTick_Init(void)
 void SysTick_Handler(void)
 {
     SysDelay_IncTicks();
-    g_msTicks++;
 }
 
 /* Send a command once per button press (on the rising edge) */
@@ -44,9 +37,15 @@ static void Buttons_Poll(void)
     uint32_t state = Button_GetState();
     uint32_t pressedNow = state & ~stateOld;   // Buttons that were just pressed
 
-    if (pressedNow & BUTTON_USER0_MASK)  { UART3_PutChar('0'); }
-    if (pressedNow & BUTTON_USER1_MASK)  { UART3_PutChar('1'); }
-    if (pressedNow & BUTTON_WAKEUP_MASK) { UART3_PutChar('W'); }
+    if (pressedNow & BUTTON_USER0_MASK) { 
+        UART3_PutChar('0'); 
+    }
+    if (pressedNow & BUTTON_USER1_MASK) { 
+        UART3_PutChar('1'); 
+    }
+    if (pressedNow & BUTTON_WAKEUP_MASK) { 
+        UART3_PutChar('W'); 
+    }
 
     stateOld = state;
 }
@@ -56,17 +55,19 @@ static void Command_Execute(int32_t rx)
 {
     switch (rx)
     {
-        case '0': LED_Toggle(LED4); break;
-        case '1': LED_Toggle(LED5); break;
-        case 'W': LED_Toggle(LED3); break;
-        default:  break;            // Unknown characters are ignored
+        case '0': 
+            LED_Toggle(LED4); break;
+        case '1': 
+            LED_Toggle(LED5); break;
+        case 'W': 
+            LED_Toggle(LED3); break;
+        default:  
+            break;
     }
 }
 
 int main(void)
 {
-    uint32_t lastSample = 0;
-
     SysTick_Init();
     Button_Initialize();
     LED_Initialize();
@@ -78,11 +79,7 @@ int main(void)
     while (1)
     {
         /* Buttons: send a command */
-        if ((g_msTicks - lastSample) >= BUTTON_SAMPLE_MS)
-        {
-            lastSample = g_msTicks;
-            Buttons_Poll();
-        }
+        Buttons_Poll();
 
         /* UART: receive a command */
         int32_t rx = UART3_GetChar();
