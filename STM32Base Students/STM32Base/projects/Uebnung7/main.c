@@ -30,6 +30,7 @@ void SysTick_Handler(void)
 }
 
 #define BUFFER_SIZE 1024
+#define REPEAT_COUNT 20000
 
 static volatile uint32_t bufferSrc[BUFFER_SIZE] = {0};
 static volatile uint32_t bufferDst[BUFFER_SIZE] = {0};
@@ -41,13 +42,57 @@ void MemCopyTest(void) {
         bufferSrc[bufIdx] = bufIdx;
     }
 
+    //do "normal" copy using loop appr. 17,4sec
     LED_On(LED3);
 
-    for(int32_t bufIdx=0; bufIdx<BUFFER_SIZE; bufIdx++){
-        bufferDst[bufIdx] = bufferSrc[bufIdx];
+    for(int32_t repeatCount=0; repeatCount<REPEAT_COUNT; repeatCount++){
+        for(int32_t bufIdx=0; bufIdx<BUFFER_SIZE; bufIdx++){
+            bufferDst[bufIdx] = bufferSrc[bufIdx];
+        }
     }
 
     LED_Off(LED3);
+
+    //copy with DMA
+
+    //clear destination buffer
+    for(int32_t bufIdx=0; bufIdx<BUFFER_SIZE; bufIdx++){
+        bufferDst[bufIdx] = 0;
+    }
+
+    LED_On(LED4);
+
+    //enable DMA clock
+    RCC->AHBENR |= RCC_AHBENR_DMAEN;
+
+    //configure DMA: enable mem to mem mode, memory data width 32bit, peripheral data width 32bit, enable mem increment, enable periph. inc, read from memory
+    DMA1_Channel1->CCR = DMA_CCR_MEM2MEM | DMA_CCR_MSIZE_1 | DMA_CCR_PSIZE_1 | DMA_CCR_PINC | DMA_CCR_DIR;
+
+    for(int32_t repeatCount=0; repeatCount<REPEAT_COUNT; repeatCount++){
+        // disable DMA channel and wait until it has stopped
+        DMA1_Channel1->CCR &= ~(DMA_CCR_EN);
+        while(DMA1_Channel1->CCR & DMA_CCR_EN){
+        }
+
+        // memory adress: read from bufferSrc
+        DMA1_Channel1->CMAR = (uint32_t)bufferSrc;
+        //pheripheral adress: write to bufferDst
+        DMA1_Channel1->CPAR = (uint32_t)bufferDst;
+        //set number of words to transmit
+        DMA1_Channel1->CNDTR = BUFFER_SIZE;
+
+        //enable DMA-> starts transfer in mem2mem
+        DMA1_Channel1->CCR |= DMA_CCR_EN;
+
+        //wait till transfer completed
+        while(DMA1->ISR & DMA_ISR_TCIF1 == 0){
+
+        }
+        //delete transfer interrupt complete flag
+        DMA1->IFCR |= DMA_IFCR_CTCIF1;
+    }
+
+    LED_Off(LED4);
 }
 
 /* Send a command once per button press (on the rising edge) */
