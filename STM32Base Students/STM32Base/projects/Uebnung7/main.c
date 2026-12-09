@@ -53,7 +53,7 @@ void MemCopyTest(void) {
 
     LED_Off(LED3);
 
-    //copy with DMA
+    //copy with DMA -> 2.8sec
 
     //clear destination buffer
     for(int32_t bufIdx=0; bufIdx<BUFFER_SIZE; bufIdx++){
