@@ -13,13 +13,14 @@
 #include "board_led.h"
 #include "TempSensor.h"
 
-/* LED6 (RGB): LAUT SCHALTPLAN ANPASSEN. Pin 0 = noch nicht eingetragen. */
+/* LED6 ist die RGB-LED, im Schaltplan als LED2 bezeichnet.
+   Gemeinsame Anode an VDD: ein Pin mit Pegel 0 schaltet die Farbe ein. */
 #define LED6_PORT        GPIOC
 #define LED6_CLOCK       RCC_AHBENR_GPIOCEN
-#define LED6_RED         0u               /* z.B. GPIO_Pin_x */
-#define LED6_GREEN       0u
-#define LED6_BLUE        0u
-#define LED6_ACTIVE_LOW  0                /* 1: LED leuchtet bei Pegel 0 */
+#define LED6_RED         (1u << 6)        /* PC6 */
+#define LED6_GREEN       (1u << 7)        /* PC7 */
+#define LED6_BLUE        (1u << 8)        /* PC8 */
+#define LED6_ALL         (LED6_RED | LED6_GREEN | LED6_BLUE)
 
 #define TEMP_MIN         20
 #define TEMP_MAX         27
@@ -40,32 +41,23 @@ static void Delay_ms(uint32_t ms)
     }
 }
 
-/* Alle Pins der Maske als Ausgang einstellen */
-static void Led6_Initialize(void)
-{
-    uint32_t pins = LED6_RED | LED6_GREEN | LED6_BLUE;
-
-    RCC->AHBENR |= LED6_CLOCK;
-
-    for (uint32_t i = 0; i < 16; i++) {
-        if (pins & (1u << i)) {
-            LED6_PORT->MODER &= ~(3u << (2 * i));
-            LED6_PORT->MODER |= 1u << (2 * i);
-        }
-    }
-}
-
 /* Nur die übergebene Farbe leuchtet, 0 schaltet alles aus */
 static void Led6_Set(uint32_t color)
 {
-    uint32_t on = color;
-    uint32_t off = (LED6_RED | LED6_GREEN | LED6_BLUE) & ~color;
+    /* untere Hälfte setzt den Pin (aus), obere löscht ihn (an) */
+    LED6_PORT->BSRR = (LED6_ALL & ~color) | (color << 16);
+}
 
-#if LED6_ACTIVE_LOW
-    LED6_PORT->BSRR = off | (on << 16);
-#else
-    LED6_PORT->BSRR = on | (off << 16);
-#endif
+/* PC6 bis PC8 als Ausgang einstellen */
+static void Led6_Initialize(void)
+{
+    RCC->AHBENR |= LED6_CLOCK;
+    Led6_Set(0);                                  /* vorher auf "aus" */
+
+    for (uint32_t pin = 6; pin <= 8; pin++) {
+        LED6_PORT->MODER &= ~(3u << (2 * pin));
+        LED6_PORT->MODER |= 1u << (2 * pin);
+    }
 }
 
 /* Zeigt value (0 bis 7) binär an, LED3 ist das niederwertigste Bit */
@@ -97,7 +89,6 @@ int main(void)
     SysTick_Config(SystemCoreClock / 1000);       /* 1 ms Takt */
     LED_Initialize();
     Led6_Initialize();
-    Led6_Set(0);
 
     bool ready = TempSensor_Initialize();
     Delay_ms(1);                                  /* Anlaufzeit des Sensors */

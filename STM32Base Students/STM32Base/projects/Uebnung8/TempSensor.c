@@ -1,8 +1,3 @@
-/**
-  * @file    TempSensor.c
-  * @author  Leander Kieweg
-  * @brief   Interner Temperatursensor des STM32F072
-  */
 #include "stm32f0xx_conf.h"
 #include "TempSensor.h"
 
