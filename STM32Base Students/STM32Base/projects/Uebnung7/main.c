@@ -4,7 +4,7 @@
   * @author  Leander Kieweg
   * @version V1.0
   * @date    06-Dec-2026
-  * @brief   Main program: UART commands with polling
+ * @brief   Send a text from RAM to USART3 with DMA
   ******************************************************************************
   */
 

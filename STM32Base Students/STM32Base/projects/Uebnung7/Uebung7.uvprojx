@@ -454,6 +454,16 @@
               <FileType>1</FileType>
               <FilePath>..\..\system\board\UART3.c</FilePath>
             </File>
+            <File>
+              <FileName>TempSensor.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\TempSensor.c</FilePath>
+            </File>
+            <File>
+              <FileName>TempSensor.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\TempSensor.h</FilePath>
+            </File>
           </Files>
         </Group>
       </Groups>
