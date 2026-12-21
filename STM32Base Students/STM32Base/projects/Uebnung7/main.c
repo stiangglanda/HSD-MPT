@@ -38,22 +38,22 @@ static void UartDma_Initialize(void)
     RCC->AHBENR |= RCC_AHBENR_DMAEN;
 
     /* Disable channel before configuring */
-    DMA1_Channel2->CCR = 0;
+    DMA1_Channel7->CCR = 0;
 
     /* Destination: USART3 transmit register */
-    DMA1_Channel2->CPAR = (uint32_t)&USART3->TDR;
+    DMA1_Channel7->CPAR = (uint32_t)&USART3->TDR;
 
     /* Source: text in RAM */
-    DMA1_Channel2->CMAR = (uint32_t)sendText;
+    DMA1_Channel7->CMAR = (uint32_t)sendText;
 
     /* Number of bytes to send */
-    DMA1_Channel2->CNDTR = strlen(sendText);
+    DMA1_Channel7->CNDTR = strlen(sendText);
 
     /* Memory to peripheral, increment memory address, interrupt on transfer complete */
-    DMA1_Channel2->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_TCIE;
+    DMA1_Channel7->CCR = DMA_CCR_DIR | DMA_CCR_MINC | DMA_CCR_TCIE;
 
     /* Enable DMA interrupt */
-    NVIC_EnableIRQ(DMA1_Channel2_3_IRQn);
+    NVIC_EnableIRQ(DMA1_Channel4_5_6_7_IRQn);
 
     /* Let USART3 request DMA for transmit */
     USART3->CR3 |= USART_CR3_DMAT;
@@ -61,16 +61,16 @@ static void UartDma_Initialize(void)
 
 static void UartDma_Start(void)
 {
-    DMA1_Channel2->CCR |= DMA_CCR_EN;
+    DMA1_Channel7->CCR |= DMA_CCR_EN;
 }
 
-void DMA1_Channel2_3_IRQHandler(void)
+void DMA1_Channel4_5_6_7_IRQHandler(void)
 {
-    if (DMA1->ISR & DMA_ISR_TCIF2)
+    if (DMA1->ISR & DMA_ISR_TCIF7)
     {
         /* Clear flag, stop channel */
-        DMA1->IFCR = DMA_IFCR_CTCIF2;
-        DMA1_Channel2->CCR &= ~DMA_CCR_EN;
+        DMA1->IFCR = DMA_IFCR_CTCIF7;
+        DMA1_Channel7->CCR &= ~DMA_CCR_EN;
 
         /* Transfer done */
         LED_On(LED5);
